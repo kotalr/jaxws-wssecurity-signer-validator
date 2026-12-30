@@ -23,6 +23,8 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.io.ByteArrayOutputStream; 
+import java.nio.charset.StandardCharsets;
 
 /**
  * Obecný JAX-WS {@link SOAPHandler} pro podepisování odchozích SOAP zpráv podle
@@ -30,7 +32,7 @@ import java.util.*;
  * <p>
  * Handler podepisuje tělo zprávy ({@code <soap:Body>}) a volitelně také časové
  * razítko ({@code <wsu:Timestamp>}). Zároveň z příchozích HTTP hlaviček
- * extrahuje globální identifikátor transakce ({@link Constants#XGTID}) a ukládá
+ * extrahuje globální identifikátor transakce ({@link XGTID_HEADER}) a ukládá
  * jej do kontextu aktuálního vlákna ({@link ThreadLocal}).
  * </p>
  */
@@ -77,7 +79,7 @@ public static final String XGTID_HEADER = "X-Global-Transaction-Id";
 
     /**
      * Vláknově izolované úložiště pro hodnotu HTTP hlavičky
-     * {@link Constants#XGTID} získané z poslední přijaté odpovědi serveru.
+     * {@link XGTID_HEADER} získané z poslední přijaté odpovědi serveru.
      */
     private static final ThreadLocal<String> lastGlobalTransactionId = new ThreadLocal<>();
 
@@ -143,7 +145,7 @@ public static final String XGTID_HEADER = "X-Global-Transaction-Id";
     }
 
     /**
-     * Vrátí hodnotu hlavičky {@link Constants#XGTID} z poslední odpovědi
+     * Vrátí hodnotu hlavičky {@link XGTID_HEADER} z poslední odpovědi
      * zpracované v aktuálním vlákně.
      *
      * @return Identifikátor globální transakce, nebo {@code null}, pokud
@@ -154,7 +156,7 @@ public static final String XGTID_HEADER = "X-Global-Transaction-Id";
     }
 
     /**
-     * Odstraní uloženou hodnotu {@link Constants#XGTID} z aktuálního vlákna
+     * Odstraní uloženou hodnotu {@link XGTID_HEADER} z aktuálního vlákna
      * ({@link ThreadLocal}). Doporučuje se volat v bloku {@code finally} po
      * dokončení volání webové služby.
      */
@@ -195,7 +197,7 @@ public static final String XGTID_HEADER = "X-Global-Transaction-Id";
 
     /**
      * Zpracovává chybové SOAP odpovědi (SOAP Fault) a extrahuje z nich HTTP
-     * hlavičky (včetně {@link Constants#XGTID}) pro účely logování a
+     * hlavičky (včetně {@link XGTID_HEADER}) pro účely logování a
      * diagnostiky.
      *
      * @param context Kontext chybové SOAP zprávy.
@@ -210,7 +212,7 @@ public static final String XGTID_HEADER = "X-Global-Transaction-Id";
 
     /**
      * Vyhledá v HTTP hlavičkách odpovědi položku odpovídající
-     * {@link Constants#XGTID} (bez ohledu na velikost písmen) a uloží její
+     * {@link XGTID_HEADER} (bez ohledu na velikost písmen) a uloží její
      * hodnotu do {@link #lastGlobalTransactionId}.
      *
      * @param context Kontext příchozí SOAP zprávy obsahující HTTP hlavičky.
@@ -231,6 +233,44 @@ public static final String XGTID_HEADER = "X-Global-Transaction-Id";
         }
     }
 
+    
+    /**
+     * Načte SOAP zprávu ze zadaného XML řetězce, podepíše ji pomocí
+     * {@link #signSoapMessage(SOAPMessage)} a vrátí výsledný podepsaný XML
+     * dokument jako {@link String} v kódování UTF-8.
+     * <p>
+     * Metoda automaticky rozpozná verzi protokolu SOAP (SOAP 1.1 i SOAP 1.2)
+     * podle jmenného prostoru kořenového elementu {@code <Envelope>}.
+     * </p>
+     *
+     * @param soapXml Nepodepsaná SOAP zpráva ve formátu XML.
+     * @return Podepsaná SOAP zpráva ve formátu XML (UTF-8).
+     * @throws Exception Pokud je vstupní XML neplatné, chybí v něm obálka SOAP
+     * nebo dojde k chybě při vytváření digitálního podpisu.
+     */
+    public String signXmlString(String soapXml) throws Exception {
+        if (soapXml == null || soapXml.isBlank()) {
+            throw new IllegalArgumentException("Vstupní SOAP XML nesmí být prázdné.");
+        }
+
+        // Automatická detekce SOAP 1.2 vs. výchozí SOAP 1.1
+        String protocol = soapXml.contains(SOAPConstants.URI_NS_SOAP_1_2_ENVELOPE)
+                ? SOAPConstants.SOAP_1_2_PROTOCOL
+                : SOAPConstants.SOAP_1_1_PROTOCOL;
+
+        MessageFactory mf = MessageFactory.newInstance(protocol);
+        SOAPMessage soapMessage = mf.createMessage(
+                new MimeHeaders(),
+                new ByteArrayInputStream(soapXml.getBytes(StandardCharsets.UTF_8))
+        );
+
+        signSoapMessage(soapMessage);
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        soapMessage.writeTo(out);
+        return out.toString(StandardCharsets.UTF_8);
+    }
+    
     /**
      * Sestaví hlavičku {@code <wsse:Security>}, vloží veřejný certifikát X.509
      * (a volitelně {@code <wsu:Timestamp>}) a vytvoří obalený XML-DSig podpis
@@ -245,7 +285,7 @@ public static final String XGTID_HEADER = "X-Global-Transaction-Id";
      * @throws Exception Pokud dojde k chybě při manipulaci se SOAP DOM stromem
      * nebo při výpočtu podpisu.
      */
-    private void signSoapMessage(SOAPMessage soapMessage) throws Exception {
+    public void signSoapMessage(SOAPMessage soapMessage) throws Exception {
         SOAPPart soapPart = soapMessage.getSOAPPart();
         SOAPEnvelope envelope = soapPart.getEnvelope();
         SOAPHeader header = envelope.getHeader();
@@ -377,3 +417,52 @@ public static final String XGTID_HEADER = "X-Global-Transaction-Id";
     public void close(MessageContext context) {
     }
 }
+
+/*
+POUZITI:
+---------------------
+---------------------
+
+1. Podepsání hotové SOAPMessage (např. při ručním odesílání přes SOAPConnection nebo v testu)
+---------------------
+byte[] p12Bytes = Files.readAllBytes(Path.of("certifikat.p12"));
+WSSecuritySignatureHandler signer = new WSSecuritySignatureHandler(p12Bytes, "heslo");
+// Podepsání existující SOAPMessage
+signer.signSoapMessage(soapMessage);
+// Výpis podepsaného XML do konzole / ByteArrayOutputStream
+ByteArrayOutputStream out = new ByteArrayOutputStream();
+soapMessage.writeTo(out);
+String signedXml = out.toString(StandardCharsets.UTF_8);
+
+
+2. Podepsání SOAP zprávy načtené ze XML Stringu (např. s časovým razítkem <wsu:Timestamp>)
+---------------------
+byte[] p12Bytes = Files.readAllBytes(Path.of("certifikat.p12"));
+// useSha256 = true, includeTimestamp = true (platnost 5 minut)
+WSSecuritySignatureHandler signer = new WSSecuritySignatureHandler(p12Bytes, "heslo", true, true);
+MessageFactory mf = MessageFactory.newInstance(SOAPConstants.SOAP_1_1_PROTOCOL);
+SOAPMessage soapMessage = mf.createMessage(
+        new MimeHeaders(),
+        new ByteArrayInputStream(rawSoapXml.getBytes(StandardCharsets.UTF_8))
+);
+signer.signSoapMessage(soapMessage);
+
+
+3. Kompletní test: Podepsání přes WSSecuritySignatureHandler a okamžité ověření přes WSSecuritySignatureValidator
+---------------------
+byte[] p12Bytes = Files.readAllBytes(Path.of("certifikat.p12"));
+// 1. Vytvoření a podepsání SOAP zprávy
+WSSecuritySignatureHandler signer = new WSSecuritySignatureHandler(p12Bytes, "heslo", true, true);
+signer.signSoapMessage(soapMessage);
+// 2. Okamžité ověření podpisu a časového razítka
+WSSecuritySignatureValidator validator = new WSSecuritySignatureValidator();
+X509Certificate verifiedCert = validator.validate(soapMessage);
+System.out.println("Podpis i Timestamp jsou v pořádku. Certifikát: " + verifiedCert.getSubjectX500Principal());
+
+4. Podepsání SOAP zprávy načtené ze XML Stringu a vrácení podepsaného XML jako String (např. s časovým razítkem <wsu:Timestamp>)
+---------------------
+WSSecuritySignatureHandler signer = new WSSecuritySignatureHandler(p12Bytes, "heslo", true, true);
+String signedXml = signer.signXmlString(rawSoapXml);
+
+
+*/
