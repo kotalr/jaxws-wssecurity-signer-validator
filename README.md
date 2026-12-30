@@ -1,4 +1,4 @@
-# JAX-WS WS-Security SOAP Signature Handler (EET 2.0)
+# JAX-WS WS-Security Signer & Validator (EET 2.0)
 
 A lightweight, stateless `SOAPHandler` for **Jakarta XML Web Services (JAX-WS)** that digitally signs outbound and validates inbound SOAP messages according to the **OASIS WS-Security 1.0 (X.509 Certificate Token Profile)** specification.
 
