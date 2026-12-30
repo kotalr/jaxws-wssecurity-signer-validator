@@ -5,11 +5,11 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>cz.b2b</groupId>
-    <artifactId>jaxws-wssecurity-eet2-signer</artifactId>
+    <artifactId>jaxws-wssecurity-signer-validator</artifactId>
     <version>1.1.0</version>
     <packaging>jar</packaging>
 
-   <name>JAX-WS WS-Security SOAP Signature Handler &amp; Validator (EET 2.0)</name>
+   <name>JAX-WS WS-Security Signer &amp; Validator (EET 2.0)</name>
     <description>Lightweight JAX-WS SOAPHandler for signing outbound and validating inbound SOAP messages according to OASIS WS-Security 1.0 (X.509) in Java (Jakarta EE). Ready for Czech EET 2.0.</description>
     <url>https://kasaq.cz</url>
 
