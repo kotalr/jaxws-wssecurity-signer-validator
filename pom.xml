@@ -6,17 +6,17 @@
 
     <groupId>cz.b2b</groupId>
     <artifactId>jaxws-wssecurity-eet2-signer</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <packaging>jar</packaging>
 
-    <name>JAX-WS WS-Security SOAP Signature Handler (EET 2.0)</name>
-    <description>Lightweight JAX-WS SOAPHandler for signing outbound SOAP messages according to OASIS WS-Security 1.0 (X.509) in Java (Jakarta EE). Ready for Czech EET 2.0.</description>
-    <url>https:// kasaq.cz</url>
+   <name>JAX-WS WS-Security SOAP Signature Handler &amp; Validator (EET 2.0)</name>
+    <description>Lightweight JAX-WS SOAPHandler for signing outbound and validating inbound SOAP messages according to OASIS WS-Security 1.0 (X.509) in Java (Jakarta EE). Ready for Czech EET 2.0.</description>
+    <url>https://kasaq.cz</url>
 
     <licenses>
         <license>
             <name>MIT License</name>
-            <url>https:// opensource.org/licenses/MIT</url>
+            <url>https://opensource.org/licenses/MIT</url>
         </license>
     </licenses>
 
